@@ -1,0 +1,13 @@
+.env
+*.db
+__pycache__/
+venv/
+.venv/
+node_modules/
+build/
+dist/
+rules_index.npz
+
+# demo video: generated media and personal voice recordings
+demo_video/out/
+demo_video/my_voice/
