@@ -5,7 +5,7 @@
     python demo_video/make_video.py build    # slides + narration + subtitles -> out/harbor-bean-voice-demo.mp4
     python demo_video/make_video.py all
 
-The app must be running first (python app.py, http://127.0.0.1:8000).
+The app must be running first (python app.py, http://127.0.0.1:8000 or the PORT in .env).
 
 How the recording works: Playwright opens the app in Chromium and records the page. The page's microphone is
 replaced by an audio clip: the mic button is held while the clip plays into the real MediaRecorder, so the
@@ -28,7 +28,17 @@ HERE = Path(__file__).parent
 OUT = HERE / "out"
 CLIPS = OUT / "clips"
 MY_VOICE = HERE / "my_voice"
-APP_URL = "http://127.0.0.1:8000/"
+def _app_port():
+    """The app's port: PORT in the app's .env, else 8000 (the same rule as app.py)."""
+    env = HERE.parent / ".env"
+    if env.exists():
+        m = re.search(r"^\s*PORT\s*=\s*(\d+)", env.read_text(encoding="utf-8"), re.MULTILINE)
+        if m:
+            return int(m.group(1))
+    return 8000
+
+
+APP_URL = f"http://127.0.0.1:{_app_port()}/"
 W, H = 1280, 720
 
 # ----------------------------------------------------------------------------- the script
@@ -48,23 +58,25 @@ CUSTOMER = [
 ]
 
 NARRATOR = "en-US-AndrewNeural"
-DEMO_INTRO = "Let's see it work. This is the real app: I hold the button, the customer speaks, and Bean answers."
+DEMO_INTRO = "Here is the real app. I hold the button and speak."
+NARRATOR_RATE = "+8%"
+VOICE_SPEED = 1.2        # my recordings are played 1.2 times faster, same pitch (ffmpeg atempo)
 
 # Slides before and after the demo: (name, narration)
 SLIDES_BEFORE = [
-    ("title", "Hi! This is Bean, a voice helper for Harbor Bean Café, a small café near NKUST. "
-              "You just talk to Bean, in Chinese, English, or both, and Bean talks back."),
-    ("problem", "In the evening, nobody answers the café's phone. But students still ask: how much is my order? "
-                "Does it have nuts? Can I book a table? And they often mix Chinese and English."),
+    ("title", "This is Bean, a voice helper for Harbor Bean Café near NKUST. "
+              "Talk to it in Chinese, English, or both."),
+    ("problem", "At night, nobody answers the café's phone. But students still ask about prices, allergens "
+                "and bookings, often in mixed Chinese and English."),
 ]
 SLIDES_AFTER = [
-    ("how", "How it works: the browser records the customer, and the NKUST speech model turns it into text. "
-            "The agent from my midterm project answers with eight tools: a database, bill maths in code, "
-            "and a search over the house rules. Then the answer is rewritten for the ears, and Edge TTS speaks it."),
-    ("hard", "The hardest part was mixed-language speech. Giving the speech model the menu names as a hint made it "
-             "worse, so Bean sends no hint, and turns Simplified characters into Traditional ones. "
-             "Spoken answers are kept short, and prices and phone numbers are rewritten so they sound right."),
-    ("end", "That's Bean, a café helper you can just talk to. Thanks for watching!"),
+    ("how", "The browser records the customer, and the NKUST speech model turns it into text. My midterm agent "
+            "answers with eight tools: a database, bill maths in code, and a house rules search. "
+            "The answer is rewritten for listening, and Edge TTS speaks it."),
+    ("hard", "Mixed-language speech was the hardest part. A menu hint made the speech model worse, so I send none, "
+             "and turn Simplified Chinese into Traditional. Spoken answers stay short, with prices and phone "
+             "numbers rewritten to sound right."),
+    ("end", "That's Bean. Thanks for watching!"),
 ]
 
 def run(cmd, **kw):
@@ -110,7 +122,8 @@ def make_clips():
         else:
             src, real = CLIPS / f"turn{i}.mp3", False
             asyncio.run(tts_to_file(text, voice, src))
-        run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), "-ar", "48000", "-ac", "1", str(wav)])
+        speed = ["-af", f"atempo={VOICE_SPEED}"] if real and VOICE_SPEED != 1 else []
+        run(["ffmpeg", "-loglevel", "error", "-y", "-i", str(src), *speed, "-ar", "48000", "-ac", "1", str(wav)])
         info.append({"turn": i, "real_voice": real, "seconds": round(duration(wav), 2)})
         print(f"turn{i}: {'YOUR recording' if real else 'synthetic draft'} ({info[-1]['seconds']} s)")
     (CLIPS / "clips.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
@@ -154,11 +167,11 @@ def record():
         t0 = time.time()                       # the video starts with the page
         page.goto(APP_URL)
         page.wait_for_selector(".msg.assistant")
-        time.sleep(7.5)                        # room for the narrator's intro line
+        time.sleep(4.0)                        # room for the narrator's intro line
 
         for i, (text, subtitle, _, banner) in enumerate(CUSTOMER, 1):
             events.append({"type": "banner", "turn": i, "t": time.time() - t0, "text": banner})
-            time.sleep(1.0)
+            time.sleep(0.6)
             page.hover("#mic")
             page.mouse.down()
             time.sleep(0.3)
@@ -182,7 +195,7 @@ def record():
             print(f"turn{i}: ASR heard: {heard}\n       Bean: {answer}")
             time.sleep(1.0)
             page.screenshot(path=str(shots / f"turn{i}.png"))
-            time.sleep(max(seconds_tts - 1.0, 0) + 1.5)
+            time.sleep(max(seconds_tts - 1.0, 0) + 0.8)
 
         time.sleep(1.0)
         events.append({"type": "end", "t": time.time() - t0})
@@ -282,8 +295,9 @@ def draw_slide(name, path):
     img.save(path)
 
 
-def translate(text):
-    """English subtitle for a Chinese answer, with the NKUST chat model from the app's .env."""
+def translate(text, customer=False):
+    """English subtitle for Chinese text, with the NKUST chat model from the app's .env.
+    customer=True: it is a speech-recognition transcript, which may have small mistakes."""
     if not re.search(r"[一-鿿]", text):
         return text
     from dotenv import load_dotenv
@@ -291,8 +305,12 @@ def translate(text):
     load_dotenv(HERE.parent / ".env")
     client = OpenAI(base_url=os.getenv("LLM_API_URL"), api_key=os.getenv("API_KEY"), timeout=60)
     r = client.chat.completions.create(model=os.getenv("MODEL_NAME"), temperature=0, messages=[
-        {"role": "system", "content": "Translate the text into simple, natural English. Keep NT$ prices and "
-                                      "numbers exactly. Output only the translation."},
+        {"role": "system", "content": (
+            "Translate the text into simple, natural English. Keep NT$ prices and numbers exactly. "
+            + ("It is what a café customer said to the café's voice helper, written by speech recognition, so "
+               "it may contain mistakes (sound-alike words, e.g. O-Milk = oat milk, 把我定 = 幫我訂 'book it for "
+               "me'). Translate what the customer meant. " if customer else "")
+            + "Output only the translation.")},
         {"role": "user", "content": text}])
     return r.choices[0].message.content.strip()
 
@@ -333,24 +351,26 @@ def build():
     clip_info = json.loads((CLIPS / "clips.json").read_text(encoding="utf-8"))
     synthetic_customers = not all(c["real_voice"] for c in clip_info)
 
-    note = ("Voices: Bean and the narrator are synthetic (Microsoft Edge TTS)."
-            + (" In this draft the customer voices are synthetic too." if synthetic_customers
-               else " The customer voice is my own, real voice."))
+    note = ("Bean and the narrator are synthetic voices; "
+            + ("so are the customer voices in this draft." if synthetic_customers
+               else f"the customer is my real voice, played {VOICE_SPEED} times faster."))
     slides_after = SLIDES_AFTER[:-1] + [(SLIDES_AFTER[-1][0], SLIDES_AFTER[-1][1] + " " + note)]
 
     segments, subs, clock = [], [], 0.0
+    rows = []          # (time, speaker, what was said, English or None) for TRANSCRIPT.md
 
     def slide_segment(name, narration):
         nonlocal clock
         png, mp3, mp4 = seg_dir / f"{name}.png", seg_dir / f"{name}.mp3", seg_dir / f"{name}.mp4"
         draw_slide(name, png)
-        asyncio.run(tts_to_file(narration, NARRATOR, mp3))
+        asyncio.run(tts_to_file(narration, NARRATOR, mp3, rate=NARRATOR_RATE))
         speech = duration(mp3)
-        length = speech + 1.2
+        length = speech + 0.8
         run(["ffmpeg", "-loglevel", "error", "-y", "-loop", "1", "-framerate", "30", "-i", str(png),
              "-i", str(mp3), "-af", f"adelay=400|400,apad", "-t", f"{length:.2f}", "-r", "30",
              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2", str(mp4)])
         subs.extend(("Sub", a, b, x) for a, b, x in spread(narration, clock + 0.4, speech))
+        rows.append((clock + 0.4, "Narrator", narration, None))
         segments.append(mp4)
         clock += duration(mp4)
 
@@ -361,23 +381,30 @@ def build():
     demo_start = clock
     end = next(e["t"] for e in events if e["type"] == "end")
     intro_mp3 = seg_dir / "demo_intro.mp3"
-    asyncio.run(tts_to_file(DEMO_INTRO, NARRATOR, intro_mp3))
+    asyncio.run(tts_to_file(DEMO_INTRO, NARRATOR, intro_mp3, rate=NARRATOR_RATE))
     inputs, delays = [str(intro_mp3)], [0.8]
     subs.extend(("Sub", a, b, x) for a, b, x in spread(DEMO_INTRO, demo_start + 0.8, duration(intro_mp3)))
+    rows.append((demo_start + 0.8, "Narrator", DEMO_INTRO, None))
     turns = [e for e in events if e["type"] in ("banner", "customer", "bean")]
     for k, e in enumerate(turns):
         if e["type"] == "banner":
             nxt = next((x["t"] for x in turns[k + 1:] if x["type"] == "banner"), end)
             subs.append(("Banner", demo_start + e["t"], demo_start + nxt - 0.2, e["text"]))
+            rows.append((demo_start + e["t"], "Scene", e["text"], None))
         elif e["type"] == "customer":
             inputs.append(str(CLIPS / f"turn{e['turn']}.wav"))
             delays.append(e["t"])
+            # the subtitle is what the app really heard (in English), so the customer may say it in their own words
+            heard = next((x.get("asr") for x in turns if x["type"] == "bean" and x["turn"] == e["turn"]), "")
+            said_en = translate(heard, customer=True) if heard else e["subtitle"]
             subs.append(("Customer", demo_start + e["t"], demo_start + e["t"] + e["seconds"] + 0.6,
-                         "Customer: " + e["subtitle"]))
+                         "Customer: " + said_en))
+            rows.append((demo_start + e["t"], "Customer", heard or e["text"], said_en if said_en != heard else None))
         else:
             inputs.append(str(OUT / f"bean{e['turn']}.mp3"))
             delays.append(e["t"])
             english = translate(re.sub(r"\s*\(source:[^)]*\)|（?來源[:：][^\n）]*）?", "", e["text"]))
+            rows.append((demo_start + e["t"], "Bean", e["text"], english if english != e["text"] else None))
             for a, b, x in spread(english, demo_start + e["t"], e["seconds"]):
                 subs.append(("Sub", a, b, ("Bean: " if a == demo_start + e["t"] else "") + x))
 
@@ -433,7 +460,32 @@ def build():
         f = lambda t: f"{int(t // 3600):02d}:{int(t % 3600 // 60):02d}:{int(t % 60):02d},{int(t % 1 * 1000):03d}"
         srt.append(f"{n}\n{f(a)} --> {f(b)}\n{text}\n")
     (OUT / "harbor-bean-voice-demo.en.srt").write_text("\n".join(srt), encoding="utf-8")
+    write_transcript(rows, duration(final), synthetic_customers)
     print(f"done: {final} ({duration(final):.1f} s)")
+
+
+def write_transcript(rows, total, synthetic_customers):
+    """demo_video/TRANSCRIPT.md: everything said in the video, with times."""
+    mmss = lambda t: f"{int(t // 60)}:{int(t % 60):02d}"
+    out = ["# Demo video transcript", "",
+           f"Length {mmss(total)}. Times are minutes:seconds in the video.", "",
+           "- **Narrator**: synthetic voice (Microsoft Edge TTS, en-US-AndrewNeural)",
+           "- **Customer**: " + ("synthetic voice in this draft" if synthetic_customers else
+                                 f"my own voice, recorded and played {VOICE_SPEED}x faster (same pitch); "
+                                 "the audio goes through the real app"),
+           "- **Bean**: the app's own answer, spoken by Microsoft Edge TTS (zh-TW-HsiaoChenNeural or "
+           "en-US-AvaMultilingualNeural)",
+           "- The customer lines are written as the app's speech recognition heard them (small recognition "
+           "mistakes kept), because that text is what Bean answered.", ""]
+    for t, who, text, extra in sorted(rows, key=lambda r: r[0]):
+        if who == "Scene":
+            out += [f"### {mmss(t)}  {text}", ""]
+            continue
+        out.append(f"**[{mmss(t)}] {who}:** {text.strip()}")
+        if extra:
+            out.append(f"> English: {extra.strip()}")
+        out.append("")
+    (HERE / "TRANSCRIPT.md").write_text("\n".join(out), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ written only after the customer confirms, and anything the tools cannot answer i
 The API key, the agent loop, the tools and the database all live here, on the server.
 The page in static/ only sends the conversation to /api/chat and shows the answer and the tool trace.
 
-Run it with:  python app.py      then open http://127.0.0.1:8000
+Run it with:  python app.py      then open http://127.0.0.1:8000  (or the PORT set in .env)
 """
 
 import asyncio
@@ -835,6 +835,13 @@ def speech_text(answer):
     # NT$120 -> 120元 / 120 dollars
     text = re.sub(r"NT\$\s*([\d,]+)(?:\s*元)?", (lambda m: f"{m.group(1)}元") if zh else (lambda m: f"{m.group(1)} dollars"),
                   text)
+    # a mobile number without dashes is grouped the Taiwanese way first (0912345678 -> 0912-345-678);
+    # left alone, the English voice grouped it like a US number
+    text = re.sub(r"(?<!\d)(09\d{2})(\d{3})(\d{3})(?!\d)", r"\1-\2-\3", text)
+    if not zh:      # 14:00 -> 2 p.m. (the English voice said "fourteen hundred hours")
+        text = re.sub(r"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])", lambda m: (
+            f"{int(m.group(1)) % 12 or 12}{'' if m.group(2) == '00' else ':' + m.group(2)} "
+            f"{'a.m.' if int(m.group(1)) < 12 else 'p.m.'}"), text)
     # phone numbers are read digit by digit: 0912-345-678 -> 0 9 1 2, 3 4 5, 6 7 8
     text = re.sub(r"\b0\d{1,3}(?:-\d{3,4}){1,2}\b",
                   lambda m: ", ".join(" ".join(part) for part in m.group(0).split("-")), text)
@@ -904,4 +911,4 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("PORT") or 8000))
