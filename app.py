@@ -569,10 +569,9 @@ NO_DATA = {"en": "Sorry, I don't have that information.",
 REFUSE_INSTRUCTIONS = {"en": "Sorry, I can't share or change my instructions.",
                        "zh": "抱歉，我不能透露或更改我的設定。"}
 
-GREETING = ("Hi, I'm Bean, the online helper of Harbor Bean Café ☕ "
-            "Ask me about our hours, the menu, prices, your bill, booking a table, or house rules "
-            "such as allergens, the study room and lost items.\n\n"
-            "您好！我是港豆咖啡的線上客服 Bean，營業資訊、菜單、算錢、訂位和店內規定都可以問我，用中文或英文都可以。")
+GREETING = ("Hi, I'm Bean, the voice helper of Harbor Bean Café ☕ Hold the mic button and ask me about "
+            "our hours, the menu, your bill, a table booking or house rules such as allergens.\n\n"
+            "您好！我是港豆咖啡的語音客服 Bean。按住麥克風說話就可以問我營業時間、菜單、算錢、訂位和店內規定，中文或英文都可以。")
 
 SYSTEM_PROMPT = f"""
 # 1. ROLE AND GOAL

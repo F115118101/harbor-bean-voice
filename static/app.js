@@ -91,6 +91,7 @@ const SAMPLES = {
 };
 
 const chatBox = document.getElementById("chat");
+const stage = document.querySelector(".stage");     // the part of the page that scrolls
 const traceBox = document.getElementById("trace");
 const form = document.getElementById("ask");
 const input = document.getElementById("question");
@@ -112,7 +113,7 @@ function addBubble(role, text, extraClass = "") {
     div.appendChild(node);
   });
   chatBox.appendChild(div);
-  chatBox.scrollTop = chatBox.scrollHeight;
+  stage.scrollTop = stage.scrollHeight;
   return div;
 }
 
@@ -172,10 +173,11 @@ async function ask(question, byVoice = false) {
   sendButton.disabled = true;
   micButton.disabled = true;
   input.value = "";
+  setVoiceStatus("");          // an old "too short" or error message no longer applies
 
   history.push({ role: "user", content: question });
   addBubble("user", question, byVoice ? "voice" : "");
-  const waiting = addBubble("assistant", "Bean is checking… 查詢中…", "thinking");
+  const waiting = addBubble("assistant", "Bean is checking 查詢中", "thinking");
 
   try {
     const response = await fetch("/api/chat", {
@@ -241,7 +243,15 @@ showSamples("en");
 const micButton = document.getElementById("mic");
 const speakBox = document.getElementById("speak");
 const voiceStatus = document.getElementById("voice-status");
-const MIC_LABEL = micButton.textContent;
+const micLabel = document.getElementById("mic-label");
+const MIC_LABEL = micLabel.textContent;
+
+// "Show tools": the tool trace is for curious users and the teacher, so it is hidden until asked for
+const toolsSwitch = document.getElementById("toggle-tools");
+toolsSwitch.checked = new URLSearchParams(location.search).has("tools");
+const applyTools = () => document.body.classList.toggle("show-tools", toolsSwitch.checked);
+toolsSwitch.addEventListener("change", applyTools);
+applyTools();
 let recorder = null, recChunks = [], micStream = null, player = null;
 
 function setVoiceStatus(text, isError = false) {
@@ -249,7 +259,23 @@ function setVoiceStatus(text, isError = false) {
   voiceStatus.className = "voice-status" + (isError ? " err" : "");
 }
 
+// while Bean talks, its last bubble shows small moving bars
+function markSpeaking(on) {
+  document.querySelectorAll(".msg.speaking").forEach((m) => m.classList.remove("speaking"));
+  if (!on) return;
+  const last = [...document.querySelectorAll(".msg.assistant:not(.thinking)")].pop();
+  if (!last) return;
+  if (!last.querySelector(".eq")) {
+    const eq = document.createElement("span");
+    eq.className = "eq";
+    eq.innerHTML = "<i></i><i></i><i></i><i></i>";
+    last.appendChild(eq);
+  }
+  last.classList.add("speaking");
+}
+
 function stopSpeaking() {
+  markSpeaking(false);
   if (player) { player.pause(); player = null; }
 }
 
@@ -261,7 +287,9 @@ async function speak(text) {
     });
     if (!r.ok) throw new Error((await r.json()).detail || `HTTP ${r.status}`);
     player = new Audio(URL.createObjectURL(await r.blob()));
+    player.onended = player.onpause = () => markSpeaking(false);
     await player.play();
+    markSpeaking(true);
   } catch (error) {
     setVoiceStatus(`Could not speak: ${error.message}`, true);
   }
@@ -282,7 +310,8 @@ async function startRecording() {
   recorder.onstop = onRecordingStop;
   recorder.start();
   micButton.classList.add("rec");
-  micButton.textContent = "● Listening… let go to send 放開送出";
+  micLabel.textContent = "Listening… let go to send · 放開送出";
+  micLabel.classList.add("rec");
   setVoiceStatus("");
 }
 
@@ -291,7 +320,8 @@ function stopRecording() {
   recorder.stop();
   recorder = null;
   micButton.classList.remove("rec");
-  micButton.textContent = MIC_LABEL;
+  micLabel.textContent = MIC_LABEL;
+  micLabel.classList.remove("rec");
 }
 
 async function onRecordingStop() {

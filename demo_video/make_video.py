@@ -40,6 +40,7 @@ def _app_port():
 
 APP_URL = f"http://127.0.0.1:{_app_port()}/"
 W, H = 1280, 720
+PAGE_W, PAGE_H = 1120, 630          # the recorded page, inside the 1280x720 frame
 
 # ----------------------------------------------------------------------------- the script
 # (text the customer says, English subtitle, synthetic draft voice, banner shown during the turn)
@@ -158,8 +159,9 @@ def record():
 
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
-        context = browser.new_context(viewport={"width": W, "height": H}, record_video_dir=str(rec_dir),
-                                      record_video_size={"width": W, "height": H}, device_scale_factor=1)
+        # recorded at the size it is shown in the video (below the banner strip), so the text is not shrunk
+        context = browser.new_context(viewport={"width": PAGE_W, "height": PAGE_H}, record_video_dir=str(rec_dir),
+                                      record_video_size={"width": PAGE_W, "height": PAGE_H}, device_scale_factor=1)
         context.add_init_script(FAKE_MIC)
         context.route("**/demo-clips/*", lambda route: route.fulfill(
             path=str(CLIPS / route.request.url.rsplit("/", 1)[-1]), content_type="audio/wav"))
@@ -417,7 +419,8 @@ def build():
     filt += ";" + "".join(f"[a{k}]" for k in range(len(inputs))) + \
             f"amix=inputs={len(inputs)}:normalize=0,apad[aout]"
     # the page is shrunk a little so the banner gets its own strip and covers nothing
-    filt += f";[0:v]scale=1120:630,pad={W}:{H}:80:78:color=0x{BG[0]:02x}{BG[1]:02x}{BG[2]:02x}[vout]"
+    filt += (f";[0:v]scale={PAGE_W}:{PAGE_H},pad={W}:{H}:{(W - PAGE_W) // 2}:78:"
+             f"color=0x{BG[0]:02x}{BG[1]:02x}{BG[2]:02x}[vout]")
     cmd += ["-filter_complex", filt, "-map", "[vout]", "-map", "[aout]", "-t", f"{end:.2f}", "-r", "30",
             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000", "-ac", "2", str(demo_mp4)]
     run(cmd)

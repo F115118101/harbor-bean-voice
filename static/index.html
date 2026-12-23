@@ -9,48 +9,70 @@
 <body>
   <header class="top">
     <div class="brand">
-      <span class="logo">☕</span>
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22"><path fill="currentColor" d="M5 12h17v6a7 7 0 0 1-7 7h-3a7 7 0 0 1-7-7zm17 2h2.5a3.5 3.5 0 0 1 0 7H21.6a7 7 0 0 0 .4-2h2.5a1.5 1.5 0 0 0 0-3H22z"/><path fill="currentColor" opacity=".55" d="M10 4.5c1.2 1.2 1.2 2.8 0 4M14 4c1.2 1.2 1.2 3 0 4.5M18 4.5c1.2 1.2 1.2 2.8 0 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </span>
       <div>
         <h1>Harbor Bean Café <span class="zh">港豆咖啡</span></h1>
-        <p>Voice helper · 語音客服 — just talk to Bean; answers come from our database (tools) and our house rules (RAG)</p>
+        <p>Bean · voice helper 語音客服</p>
       </div>
     </div>
-    <button id="clear" class="ghost" type="button">Clear 清除</button>
+    <div class="top-actions">
+      <label class="switch" title="Show which tools Bean used">
+        <input id="toggle-tools" type="checkbox"><span class="track"></span> Show tools
+      </label>
+      <button id="clear" class="ghost" type="button">New chat 重新開始</button>
+    </div>
   </header>
 
-  <main class="layout">
-    <section class="chat-col">
-      <div id="chat" class="chat" aria-live="polite"></div>
+  <main class="stage">
+    <div id="chat" class="chat" aria-live="polite"></div>
+  </main>
 
-      <div class="voice-bar">
-        <button id="mic" class="mic" type="button">🎤 Hold to talk 按住說話</button>
-        <label class="speak-toggle"><input id="speak" type="checkbox" checked> 🔊 Bean speaks 語音回答</label>
-        <span id="voice-status" class="voice-status"></span>
+  <footer class="dock">
+    <div class="dock-inner">
+      <div class="voice-row">
+        <label class="speak-toggle" title="Bean reads its answers aloud">
+          <input id="speak" type="checkbox" checked>
+          <span class="speak-icon" aria-hidden="true"></span>
+          <span>Bean speaks<br><small>語音回答</small></span>
+        </label>
+
+        <div class="mic-wrap">
+          <button id="mic" class="mic" type="button" aria-label="Hold to talk">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zm6-3.5a6 6 0 0 1-12 0H4.3a7.7 7.7 0 0 0 6.85 7.65V21h1.7v-1.85a7.7 7.7 0 0 0 6.85-7.65z"/></svg>
+          </button>
+          <div id="mic-label" class="mic-label">Hold to talk · 按住說話</div>
+        </div>
+
+        <div id="voice-status" class="voice-status" aria-live="polite"></div>
       </div>
 
       <form id="ask" class="ask">
-        <input id="question" autocomplete="off" placeholder="Or type: hours, the menu, your bill or a booking…  也可以打字">
-        <button id="send" type="submit">Send</button>
+        <input id="question" autocomplete="off" placeholder="Or type your question…  也可以打字">
+        <button id="send" type="submit" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
+        </button>
       </form>
 
-      <div class="samples">
-        <div class="sample-head">
-          <strong>Sample questions 範例問題</strong>
-          <div class="tabs" role="tablist">
-            <button type="button" class="tab active" data-lang="en">English</button>
-            <button type="button" class="tab" data-lang="zh">中文</button>
-          </div>
+      <details class="samples">
+        <summary>Example questions 範例問題</summary>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab active" data-lang="en">English</button>
+          <button type="button" class="tab" data-lang="zh">中文</button>
         </div>
         <div id="sample-groups"></div>
-      </div>
-    </section>
+      </details>
+    </div>
+  </footer>
 
-    <aside class="trace-col">
+  <aside class="tools" aria-label="Tools used">
+    <div class="tools-head">
       <h2>Tools used <span class="zh">工具軌跡</span></h2>
-      <p class="hint">Which tool the agent called, with what arguments, and what it got back.</p>
-      <div id="trace" class="trace"><p class="empty">(nothing yet)</p></div>
-    </aside>
-  </main>
+      <p class="hint">Which tool Bean called for the last answer, with what arguments, and what it got back.</p>
+    </div>
+    <div id="trace" class="trace"><p class="empty">(nothing yet)</p></div>
+  </aside>
 
   <script src="/static/app.js"></script>
 </body>
