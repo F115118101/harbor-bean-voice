@@ -40,7 +40,8 @@ body {
   flex-direction: column;
   background: radial-gradient(1200px 500px at 50% -200px, #efe2d2 0%, transparent 70%), var(--bg);
   color: var(--ink);
-  font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  /* named fonts first: with system-ui first, Chromium drew some Chinese characters with a colour emoji font */
+  font: 15px/1.6 "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", -apple-system, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: dark) { body { background: var(--bg); } }
 

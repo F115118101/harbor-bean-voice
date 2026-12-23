@@ -11,3 +11,6 @@ rules_index.npz
 # demo video: generated media and personal voice recordings
 demo_video/out/
 demo_video/my_voice/
+
+# evaluation: generated audio
+eval/out/

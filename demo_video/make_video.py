@@ -158,7 +158,8 @@ def record():
     events = []
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+        browser = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required",
+                                            "--disable-lcd-text"])   # no colour fringes on text
         # recorded at the size it is shown in the video (below the banner strip), so the text is not shrunk
         context = browser.new_context(viewport={"width": PAGE_W, "height": PAGE_H}, record_video_dir=str(rec_dir),
                                       record_video_size={"width": PAGE_W, "height": PAGE_H}, device_scale_factor=1)
